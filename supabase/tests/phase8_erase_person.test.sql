@@ -74,6 +74,76 @@ end $$;
 -- 3. A second confirmed run is harmless.
 \ir ../../scripts/db/erase-person.sql
 
+-- 4. Email mode: a former billing contact who was never a member, known only as the
+--    recipient of company documents. Case and spaces in the stored address differ
+--    from the one given. Another recipient's rows must stay as they are.
+insert into billing_documents (id, report_month, document_number, recipient_type, recipient_name,
+                               recipient_email, company_id, member_id, total_cents, status)
+values ('00000000-0000-0000-0000-0000000e0006', '2026-08', 'K-E00002', 'company', 'Otto Former',
+        ' Otto.Former@Erase.example.com', '00000000-0000-0000-0000-0000000e0001', null, 3000, 'sent');
+
+insert into document_deliveries (id, report_month, kind, company_id, member_id, recipient_name,
+                                 recipient_email, document_number, billing_document_id,
+                                 gross_cents, has_pdf, has_xlsx)
+values ('00000000-0000-0000-0000-0000000e0007', '2026-08', 'company_statement',
+        '00000000-0000-0000-0000-0000000e0001', null, 'Otto Former',
+        'otto.former@erase.example.com', null, null, 3000, true, true),
+       ('00000000-0000-0000-0000-0000000e0008', '2026-08', 'company_statement',
+        '00000000-0000-0000-0000-0000000e0001', null, 'Petra Keep',
+        'office@erase.example.com', null, null, 700, true, true);
+
+\unset member_id
+\set email 'otto.former@erase.example.com'
+\set confirm false
+\ir ../../scripts/db/erase-person.sql
+
+do $$
+begin
+  if (select count(*) from document_deliveries where recipient_name = 'Otto Former') <> 1 then
+    raise exception 'erase: the email-mode dry run changed a record';
+  end if;
+  raise notice 'ok  erase by email: dry run changes nothing';
+end $$;
+
+\set confirm yes
+\ir ../../scripts/db/erase-person.sql
+
+do $$
+declare
+  n   int;
+  tag text := left(md5('otto.former@erase.example.com'), 8);
+begin
+  select count(*) into n from (
+    select recipient_name || ' ' || recipient_email as t from billing_documents
+    union all select recipient_name || ' ' || recipient_email from document_deliveries
+  ) x where t ilike '%otto%';
+  if n <> 0 then raise exception 'erase: % record(s) still name the former contact', n; end if;
+
+  if (select count(*) from document_deliveries
+       where recipient_name = 'Gelöschte Person ' || tag
+         and recipient_email = 'geloescht-' || tag || '@erased.invalid') <> 1
+     or (select count(*) from billing_documents
+          where recipient_email = 'geloescht-' || tag || '@erased.invalid') <> 1 then
+    raise exception 'erase: the former contact is not anonymised as specified';
+  end if;
+
+  if not exists (select 1 from document_deliveries where id = '00000000-0000-0000-0000-0000000e0008'
+                   and recipient_name = 'Petra Keep' and recipient_email = 'office@erase.example.com') then
+    raise exception 'erase: another recipient''s record changed';
+  end if;
+
+  if (select total_cents from billing_documents where id = '00000000-0000-0000-0000-0000000e0006') <> 3000
+     or (select sum(gross_cents) from document_deliveries
+          where company_id = '00000000-0000-0000-0000-0000000e0001') <> 8950 then
+    raise exception 'erase: an amount changed in email mode';
+  end if;
+  raise notice 'ok  erase by email anonymises a non-member recipient and nothing else';
+end $$;
+
+-- A second run finds nothing left to change.
+\ir ../../scripts/db/erase-person.sql
+\unset email
+
 -- Clean up, so later tests see the database as the migrations left it.
 delete from document_deliveries where company_id = '00000000-0000-0000-0000-0000000e0001';
 delete from billing_documents   where company_id = '00000000-0000-0000-0000-0000000e0001';
