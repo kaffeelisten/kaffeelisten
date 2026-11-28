@@ -94,7 +94,7 @@ do $$
 declare
   v_member_id text := current_setting('kl.erase_member_id');
   v_target    text := lower(btrim(current_setting('kl.erase_email')));
-  v_force     boolean := current_setting('kl.erase_force') = 'yes';
+  v_force     boolean := lower(current_setting('kl.erase_force')) in ('yes', 'true', 'on');
   v_id        uuid;
   v_member    public.members%rowtype;
   v_tag       text;
@@ -157,9 +157,10 @@ begin
       select recipient_name from public.document_deliveries
        where member_id is null and lower(btrim(recipient_email)) = v_target
     ) x;
+    -- No document yet: the settings check and the run-error scrub below still apply.
     if v_names is null then
-      raise notice 'erase: no document was addressed to %; nothing to do', v_target;
-      return;
+      raise notice 'erase: no document was addressed to %', v_target;
+      v_names := '{}';
     end if;
     -- A shared mailbox: several people's names under one address. Erasing them all
     -- needs someone to have checked each name first.
