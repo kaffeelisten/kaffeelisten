@@ -75,8 +75,9 @@ end $$;
 \ir ../../scripts/db/erase-person.sql
 
 -- 4. Email mode: a former billing contact who was never a member, known only as the
---    recipient of company documents. Case and spaces in the stored address differ
---    from the one given. Another recipient's rows must stay as they are.
+--    recipient of company documents. Case and spaces in the stored addresses differ
+--    from the one given. Left alone: another recipient's rows, and a member's own
+--    document that was sent to the same address.
 insert into billing_documents (id, report_month, document_number, recipient_type, recipient_name,
                                recipient_email, company_id, member_id, total_cents, status)
 values ('00000000-0000-0000-0000-0000000e0006', '2026-08', 'K-E00002', 'company', 'Otto Former',
@@ -87,10 +88,16 @@ insert into document_deliveries (id, report_month, kind, company_id, member_id, 
                                  gross_cents, has_pdf, has_xlsx)
 values ('00000000-0000-0000-0000-0000000e0007', '2026-08', 'company_statement',
         '00000000-0000-0000-0000-0000000e0001', null, 'Otto Former',
-        'otto.former@erase.example.com', null, null, 3000, true, true),
+        'OTTO.former@erase.example.com ', null, null, 3000, true, true),
        ('00000000-0000-0000-0000-0000000e0008', '2026-08', 'company_statement',
         '00000000-0000-0000-0000-0000000e0001', null, 'Petra Keep',
-        'office@erase.example.com', null, null, 700, true, true);
+        'office@erase.example.com', null, null, 700, true, true),
+       ('00000000-0000-0000-0000-0000000e0009', '2026-07', 'member_info',
+        '00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000e0002',
+        'Gelöschte Person 00000000', 'otto.former@erase.example.com', null, null, 0, false, false);
+
+insert into report_runs (report_month, status, last_error)
+values ('2099-01', 'failed', 'Resend 422: invalid recipient Otto.Former@Erase.example.com');
 
 \unset member_id
 \set email 'otto.former@erase.example.com'
@@ -99,7 +106,9 @@ values ('00000000-0000-0000-0000-0000000e0007', '2026-08', 'company_statement',
 
 do $$
 begin
-  if (select count(*) from document_deliveries where recipient_name = 'Otto Former') <> 1 then
+  if (select count(*) from document_deliveries where recipient_name = 'Otto Former') <> 1
+     or (select count(*) from billing_documents where recipient_name = 'Otto Former') <> 1
+     or (select last_error from report_runs where report_month = '2099-01') not ilike '%otto%' then
     raise exception 'erase: the email-mode dry run changed a record';
   end if;
   raise notice 'ok  erase by email: dry run changes nothing';
@@ -110,26 +119,33 @@ end $$;
 
 do $$
 declare
-  n   int;
-  tag text := left(md5('otto.former@erase.example.com'), 8);
+  n    int;
+  addr text;
 begin
   select count(*) into n from (
     select recipient_name || ' ' || recipient_email as t from billing_documents
+     where member_id is null
     union all select recipient_name || ' ' || recipient_email from document_deliveries
+     where member_id is null
+    union all select last_error from report_runs where report_month = '2099-01'
   ) x where t ilike '%otto%';
   if n <> 0 then raise exception 'erase: % record(s) still name the former contact', n; end if;
 
-  if (select count(*) from document_deliveries
-       where recipient_name = 'Gelöschte Person ' || tag
-         and recipient_email = 'geloescht-' || tag || '@erased.invalid') <> 1
-     or (select count(*) from billing_documents
-          where recipient_email = 'geloescht-' || tag || '@erased.invalid') <> 1 then
-    raise exception 'erase: the former contact is not anonymised as specified';
+  -- One random tag for the run, the same on every row it changed, and not a hash
+  -- of the address.
+  select recipient_email into addr from billing_documents where id = '00000000-0000-0000-0000-0000000e0006';
+  if addr not like 'geloescht-%@erased.invalid'
+     or addr = 'geloescht-' || left(md5('otto.former@erase.example.com'), 8) || '@erased.invalid'
+     or (select recipient_email from document_deliveries where id = '00000000-0000-0000-0000-0000000e0007') <> addr
+     or (select last_error from report_runs where report_month = '2099-01') not like '%' || addr then
+    raise exception 'erase: the former contact is not anonymised as specified (%)', addr;
   end if;
 
   if not exists (select 1 from document_deliveries where id = '00000000-0000-0000-0000-0000000e0008'
-                   and recipient_name = 'Petra Keep' and recipient_email = 'office@erase.example.com') then
-    raise exception 'erase: another recipient''s record changed';
+                   and recipient_name = 'Petra Keep' and recipient_email = 'office@erase.example.com')
+     or not exists (select 1 from document_deliveries where id = '00000000-0000-0000-0000-0000000e0009'
+                   and recipient_email = 'otto.former@erase.example.com') then
+    raise exception 'erase: a record outside email mode''s reach changed';
   end if;
 
   if (select total_cents from billing_documents where id = '00000000-0000-0000-0000-0000000e0006') <> 3000
@@ -141,8 +157,49 @@ begin
 end $$;
 
 -- A second run finds nothing left to change.
+create temp table erase_before as
+  select id, recipient_name, recipient_email from document_deliveries
+  union all select id, recipient_name, recipient_email from billing_documents;
 \ir ../../scripts/db/erase-person.sql
+do $$
+begin
+  if exists (
+       (select id, recipient_name, recipient_email from document_deliveries
+        union all select id, recipient_name, recipient_email from billing_documents)
+       except select * from erase_before) then
+    raise exception 'erase: a second email-mode run changed something';
+  end if;
+  raise notice 'ok  erase by email: a second run changes nothing';
+end $$;
+
+-- 5. A shared mailbox: two names under one address. With -v force=yes, after each
+--    name was checked by hand, both are erased.
+insert into document_deliveries (id, report_month, kind, company_id, member_id, recipient_name,
+                                 recipient_email, document_number, billing_document_id,
+                                 gross_cents, has_pdf, has_xlsx)
+values ('00000000-0000-0000-0000-0000000e000a', '2026-06', 'company_statement',
+        '00000000-0000-0000-0000-0000000e0001', null, 'Anna Shared', 'team@erase.example.com',
+        null, null, 100, true, true),
+       ('00000000-0000-0000-0000-0000000e000b', '2026-05', 'company_statement',
+        '00000000-0000-0000-0000-0000000e0001', null, 'Bernd Shared', 'team@erase.example.com',
+        null, null, 100, true, true);
+
+\set email 'team@erase.example.com'
+\set force yes
+\ir ../../scripts/db/erase-person.sql
+\unset force
 \unset email
+
+do $$
+begin
+  if exists (select 1 from document_deliveries where recipient_name ilike '%shared%'
+                or recipient_email = 'team@erase.example.com') then
+    raise exception 'erase: the forced shared-mailbox run left a name';
+  end if;
+  raise notice 'ok  erase by email with force covers a shared mailbox';
+end $$;
+
+delete from report_runs where report_month = '2099-01';
 
 -- Clean up, so later tests see the database as the migrations left it.
 delete from document_deliveries where company_id = '00000000-0000-0000-0000-0000000e0001';

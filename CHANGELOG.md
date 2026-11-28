@@ -14,11 +14,15 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 #### Fixed
 - **A person who was never a member can now be erased.** `scripts/db/erase-person.sql` takes
   `-v email=<address>` as well as `-v member_id=<uuid>`: a company's former billing contact or a
-  former report recipient is replaced by an anonymous name and address in every document and
-  delivery record that holds the address; every amount stays. It refuses an address that belongs
-  to a member (member mode also clears the member row) or that is still a billing contact, report
-  recipient or CC address. Until now the AVV's promise to erase a person "in every record" held
-  for members only.
+  former report recipient gets a random anonymous name and address in every document and delivery
+  record that belongs to no member and was sent to that address, and in any run error that quotes
+  it; every amount stays. It refuses an address that belongs to a member, a person still named as
+  a billing contact (by address or by name), a report recipient or CC address, and a shared
+  mailbox with several names unless `-v force=yes` is given after checking each one. Until now the
+  AVV's promise to erase a person "in every record" held for members only.
+- **The erasure dry run now lists every row it would change**, and the rows it leaves that may
+  still name the person (a member's documents sent to an earlier address), for the operator to
+  judge. A usage error now exits non-zero.
 
 ### fix/long-names
 
