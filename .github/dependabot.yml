@@ -1,0 +1,11 @@
+# Security updates only. The lockfile of this npm workspaces monorepo is at the root, so
+# Dependabot looks there and not in /apps/web (which failed with
+# dependency_file_not_supported). open-pull-requests-limit 0 turns off version-update pull
+# requests; security updates still run.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

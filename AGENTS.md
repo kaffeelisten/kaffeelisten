@@ -176,6 +176,11 @@ means the gate failed late. Its cost is meant to be paid on this machine, on inv
 
    A check that cannot run here fails with the reason. It never skips silently. Use
    `--base <branch>` for a stacked branch.
+
+   **It runs itself on every push** through `.githooks/pre-push` (since 17 December 2026); a
+   failing gate stops the push before CI sees it. Enable it once per clone with
+   `git config core.hooksPath .githooks`; a stacked branch pushes with
+   `GATE_BASE=<parent-branch> git push`. Skipping it with `--no-verify` needs the owner's word.
 2. **Try it on dummy data, locally, first.** `npm run dev:local` brings up Supabase in Docker with
    every migration. `supabase/snippets/stress-seed.sql` loads far more, and far stranger, data than
    any campus holds:

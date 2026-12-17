@@ -1,0 +1,10 @@
+#!/bin/sh
+# Runs `npm run gate` before anything leaves this machine, so a push never turns CI red for a
+# reason the gate already knows. Enabled per clone with:
+#   git config core.hooksPath .githooks
+# A stacked branch sets its parent: GATE_BASE=<parent-branch> git push
+# Skipping it (git push --no-verify) needs the owner's word, every time.
+set -e
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-push: npm run gate -- --base ${GATE_BASE:-origin/main}"
+npm run gate -- --base "${GATE_BASE:-origin/main}"
