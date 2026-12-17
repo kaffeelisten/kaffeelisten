@@ -9,6 +9,16 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### fix/security-advisories
+
+#### Security
+- **No known high or critical advisory remains in the dependencies.** `npm audit` went from 37
+  advisories (4 critical, 8 high) to 10 moderate or low, and from 10 to none in what ships.
+  React Router moves to 7.18.8 (open redirect and ReDoS fixes); exceljs's zip reader, uuid and
+  glob, and the Vercel tooling's undici, tar and path-to-regexp, are held at patched versions
+  through npm overrides; vite, vitest and vite-plugin-pwa move to 6.4.6, 4.1.12 and 0.21.2.
+  Nothing changes on screen.
+
 ### fix/erase-non-member-recipients
 
 #### Fixed
