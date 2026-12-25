@@ -11,7 +11,8 @@
 # Needs Docker. Writes PDFs and screenshots of the statements to
 # scripts/pdf-production-check/out/ (gitignored); look at the screenshots, a passing run
 # only proves the engine renders, not that every name is legible. The pack is downloaded once to
-# scripts/pdf-production-check/pack/ (gitignored): fetched inside the emulated container it hung.
+# scripts/pdf-production-check/pack/ (gitignored). Everything is copied into the container before
+# it runs: on a busy Windows laptop, loading modules over the shared folder took minutes.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 HERE="$ROOT/scripts/pdf-production-check"
@@ -36,7 +37,7 @@ cat > "$HERE/html/../package.json" <<JSON
 { "type": "module", "private": true, "dependencies": { "puppeteer-core": "$PUPPETEER", "@sparticuz/chromium-min": "$CHROMIUM" } }
 JSON
 MSYS_NO_PATHCONV=1 docker run --rm --platform "$PLATFORM" --entrypoint /bin/sh \
-  -e AWS_LAMBDA_JS_RUNTIME=nodejs22.x -e HOME=/tmp -e CHROMIUM_PACK="/work/pack/$CHROMIUM-$ARCH" \
-  -v "$HERE:/work" -w /work public.ecr.aws/lambda/nodejs:22 \
-  -c "npm install --silent --no-audit --no-fund >/dev/null 2>&1 && node render.mjs"
-rm -rf "$HERE/node_modules" "$HERE/package.json" "$HERE/package-lock.json"
+  -e AWS_LAMBDA_JS_RUNTIME=nodejs22.x -e HOME=/tmp -e CHROMIUM_PACK=/tmp/pack \
+  -v "$HERE:/work" public.ecr.aws/lambda/nodejs:22 \
+  -c "mkdir /tmp/run && cd /tmp/run && cp /work/render.mjs /work/package.json . && cp -r /work/pack/$CHROMIUM-$ARCH /tmp/pack && npm install --silent --no-audit --no-fund >/dev/null 2>&1 && node render.mjs"
+rm -f "$HERE/package.json"
