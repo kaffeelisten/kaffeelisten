@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { nodeFileTrace } from '@vercel/nft'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { withNameFonts } from '../api/_lib/pdfFonts'
 
 const ROOT = path.resolve(__dirname, '../../..')
@@ -58,7 +58,13 @@ describe('fonts for names', () => {
 
   it('stops at a limit no real list reaches', () => {
     const flood = Array.from({ length: 9000 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('')
-    expect(carried(withNameFonts(doc(flood))).size).toBe(4000)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const html = withNameFonts(doc(flood))
+    expect(html.match(/@font-face/g)!.length).toBeLessThanOrEqual(120)
+    expect(carried(html).size).toBeLessThanOrEqual(4000)
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn.mock.calls[0][0]).not.toMatch(/\p{Script=Han}/u)
+    warn.mockRestore()
   })
 
   it('has a table that matches the installed packages', () => {
@@ -70,6 +76,8 @@ describe('fonts for names', () => {
   it('is traced with its fonts from a function that makes PDFs', async () => {
     const { fileList } = await nodeFileTrace([path.join(ROOT, 'apps/web/api/send-report.ts')], {
       base: ROOT,
+      // Only our own code and the fonts: following Chromium and the rest takes a minute on a busy machine.
+      ignore: file => /[\\/]?node_modules[\\/]/.test(file) && !file.includes('@fontsource-variable'),
       readFile: async file => {
         try {
           const source = readFileSync(file)

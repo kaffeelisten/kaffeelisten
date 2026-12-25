@@ -21,10 +21,11 @@ const HANGUL = /\p{Script=Hangul}/u
 const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}\u3099-\u309C]/u
 // Han, plus the CJK punctuation and full-width forms that come with such names.
 const EAST_ASIAN = /[\p{Script=Han}\u3000-\u303F\u30FB\u30FC\uFF00-\uFFEF]/u
-// Far more than any campus list holds. Names are typed on a public tablet, and rendering tens
-// of thousands of distinct characters takes longer than the function may run; past the limit a
-// character prints blank, as all of them did before.
+// Names are typed on a public tablet. Measured in local Chrome: 4,000 characters picked to touch
+// 286 slices made a 25 MB document that took up to 40 s, close to the function's 60 s. Both
+// limits are far above a real list; past them a character prints blank, as all of them did before.
 const MAX_CHARACTERS = 4000
+const MAX_SLICES = 120
 // Letters only: a Latin document must not load anything for a stray symbol.
 const NEEDS_FONTS = /[\p{Script=Arabic}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
 
@@ -64,20 +65,23 @@ export function withNameFonts(source: string): string {
   const japanese = KANA.test(html)
   const wanted = new Map<packs.FontSlice, number[]>()
   let characters = 0
+  let skipped = 0
   for (const char of new Set(html)) {
-    if (characters >= MAX_CHARACTERS) break
     const code = char.codePointAt(0)!
     if (code < 0x0600) continue
     for (const pack of packsFor(char, japanese)) {
       const slice = packs[pack].find(s => covers(s.ranges, code))
       if (!slice) continue
       const chars = wanted.get(slice)
+      if (characters >= MAX_CHARACTERS || (!chars && wanted.size >= MAX_SLICES)) { skipped++; break }
       if (chars) chars.push(code)
       else wanted.set(slice, [code])
       characters++
       break
     }
   }
+  // The count only: the characters come from people's names.
+  if (skipped) console.warn(`[pdf] name fonts: limit reached, ${skipped} characters print blank`)
   if (!wanted.size) return source
   // unicode-range names exactly the characters that need help, so every other character keeps
   // the font it had. The overrides are Open Sans's own metrics (the pack's font): without them
