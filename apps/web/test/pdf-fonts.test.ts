@@ -50,14 +50,25 @@ describe('fonts for names', () => {
     expect(html).not.toMatch(/url\((?!data:)/)
   })
 
+  it('prints a kana typed as letter plus sound mark', () => {
+    const html = withNameFonts(doc('か\u3099く'))
+    expect(html).toContain('Hallo \u304Cく,')
+    expect(carried(html)).toContain('\u304C')
+  })
+
+  it('stops at a limit no real list reaches', () => {
+    const flood = Array.from({ length: 9000 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('')
+    expect(carried(withNameFonts(doc(flood))).size).toBe(4000)
+  })
+
   it('has a table that matches the installed packages', () => {
     expect(() => execFileSync(process.execPath, [path.join(ROOT, 'scripts/gen-pdf-fonts.mjs'), '--check'], { stdio: 'pipe' })).not.toThrow()
   })
 
-  // @vercel/node traces with this same package; without the files the function would throw on
-  // the first such name, in production only.
-  it('is deployed with its fonts', async () => {
-    const { fileList } = await nodeFileTrace([path.join(ROOT, 'apps/web/api/_lib/pdf.ts')], {
+  // @vercel/node decides what to deploy with this package (its own copy, perhaps another version).
+  // Without the files the function would throw on the first such name, in production only.
+  it('is traced with its fonts from a function that makes PDFs', async () => {
+    const { fileList } = await nodeFileTrace([path.join(ROOT, 'apps/web/api/send-report.ts')], {
       base: ROOT,
       readFile: async file => {
         try {

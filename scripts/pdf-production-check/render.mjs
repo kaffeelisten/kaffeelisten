@@ -18,13 +18,17 @@ for (const f of readdirSync('/work/html')) {
   await page.setRequestInterception(true)
   page.on('request', r => (r.url().startsWith('data:') || r.url().startsWith('about:') ? r.continue() : r.abort()))
   await page.setContent(html, { waitUntil: 'load' })
+  // A blocked or broken font prints as nothing, so ask Chromium instead of trusting the HTML.
+  const fonts = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].map(f => f.status) })
+  const failed = fonts.filter(s => s === 'error').length
+  if (html.includes('@font-face') && (failed || !fonts.includes('loaded'))) { console.error(`${f}: name fonts did not load (${fonts})`); process.exitCode = 1 }
   const pdf = await page.pdf({ format: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
     footerTemplate: '<div style="font-size:8px;width:100%;text-align:right;padding:0 18mm">Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>',
     margin: { top: '12mm', right: '0', bottom: '14mm', left: '0' } })
   const pages = (Buffer.from(pdf).toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length
-  if (f.startsWith('statement-')) await page.screenshot({ path: `/work/out/${f}.png`, fullPage: false })
+  if (!f.startsWith('verzehrliste')) await page.screenshot({ path: `/work/out/${f}.png`, fullPage: false })
   writeFileSync(`/work/out/${f}.pdf`, pdf)
-  console.log(`${f}: ${Buffer.from(pdf).subarray(0, 5).toString()} ${pdf.length} bytes, ${pages} pages`)
+  console.log(`${f}: ${Buffer.from(pdf).subarray(0, 5).toString()} ${pdf.length} bytes, ${pages} pages, name fonts ${fonts.filter(s => s === 'loaded').length}/${fonts.length}`)
   await page.close()
 }
 await browser.close()

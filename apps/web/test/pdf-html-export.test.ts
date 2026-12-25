@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { it } from 'vitest'
 import { withNameFonts } from '../api/_lib/pdfFonts'
-import { buildCompanyDocumentHtml, buildEmployeeListHtml, buildMemberStatementHtml, type EnrichedTransaction, type MemberSummary } from '../api/_lib/reportHtml'
+import { buildCompanyDocumentHtml, buildEmployeeListHtml, buildExportHtml, buildMemberStatementHtml, buildReportHtml, type EnrichedTransaction, type MemberSummary } from '../api/_lib/reportHtml'
 const OUT = process.env.PDF_HTML_OUT!
 // As pageToPdf hands them to Chromium.
 const write = (name: string, html: string) => writeFileSync(`${OUT}/${name}.html`, withNameFonts(html))
@@ -20,4 +20,7 @@ it.skipIf(!process.env.PDF_HTML_OUT)('writes the documents as HTML for scripts/p
   r.forEach((m, i) => write(`statement-${i}`, buildMemberStatementHtml(m.member_name, m.entries, 'November 2026')))
   write('verzehrliste-400', buildEmployeeListHtml('Ä & <Co> GmbH', roster(400, 20), 'November 2026', { invoiceNumber: 'K-000001' }))
   write('company', buildCompanyDocumentHtml('Ä & <Co> GmbH', 'Kontakt', roster(120, 30), 'November 2026'))
+  const all = r.flatMap(m => m.entries)
+  write('monatsbericht', buildReportHtml([{ company_id: 'c', company_name: '张伟 محمد GmbH', members: r, total_cents: 100, total_entries: all.length }], all, 'November 2026', '2026-11'))
+  write('export', buildExportHtml(all, 'Alle Einträge, November 2026'))
 })
