@@ -22,10 +22,11 @@ const KANA = /[\p{Script=Hiragana}\p{Script=Katakana}\u3099-\u309C]/u
 // Han, plus the CJK punctuation and full-width forms that come with such names.
 const EAST_ASIAN = /[\p{Script=Han}\u3000-\u303F\u30FB\u30FC\uFF00-\uFFEF]/u
 // Names are typed on a public tablet. Measured in local Chrome: 4,000 characters picked to touch
-// 286 slices made a 25 MB document that took up to 40 s, close to the function's 60 s. Both
-// limits are far above a real list; past them a character prints blank, as all of them did before.
+// 286 slices made a 25 MB document that took up to 40 s, close to the function's 60 s. The 300
+// most usual characters of Chinese, Japanese and Korean names together need 99 slices. Past a
+// limit a character prints blank, as all of them did before.
 const MAX_CHARACTERS = 4000
-const MAX_SLICES = 120
+const MAX_SLICES = 200
 // Letters only: a Latin document must not load anything for a stray symbol.
 const NEEDS_FONTS = /[\p{Script=Arabic}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
 

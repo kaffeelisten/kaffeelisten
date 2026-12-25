@@ -60,7 +60,7 @@ describe('fonts for names', () => {
     const flood = Array.from({ length: 9000 }, (_, i) => String.fromCodePoint(0x4e00 + i)).join('')
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const html = withNameFonts(doc(flood))
-    expect(html.match(/@font-face/g)!.length).toBeLessThanOrEqual(120)
+    expect(html.match(/@font-face/g)!.length).toBeLessThanOrEqual(200)
     expect(carried(html).size).toBeLessThanOrEqual(4000)
     expect(warn).toHaveBeenCalledOnce()
     expect(warn.mock.calls[0][0]).not.toMatch(/\p{Script=Han}/u)
