@@ -210,8 +210,8 @@ means the gate failed late. Its cost is meant to be paid on this machine, on inv
 **Why each step, from 27 November 2026.** The first draft of migration `043` passed every
 automated check, and an independent review bypassed it through Supabase Auth sign-up in minutes.
 Two other bugs showed up only when the stress seed was loaded and looked at: a 120-character name
-made the tablet scroll sideways, and Arabic and Chinese names print blank in production PDFs
-(#98). The gate is necessary, not sufficient.
+made the tablet scroll sideways, and Arabic and Chinese names printed blank in production PDFs
+(#98, since fixed). The gate is necessary, not sufficient.
 
 ## Environment variables and `.env.local`
 

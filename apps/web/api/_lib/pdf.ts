@@ -6,6 +6,7 @@
 // report.ts generatePdf.
 
 import type { Browser } from 'puppeteer-core'
+import { withNameFonts } from './pdfFonts'
 import { DOC_PAGE_MARKER } from './reportHtml'
 
 export type { Browser }
@@ -47,7 +48,7 @@ export async function pageToPdf(
       if (url.startsWith('data:') || url.startsWith('about:')) req.continue()
       else req.abort()
     })
-    await page.setContent(html, { waitUntil: 'load' })
+    await page.setContent(withNameFonts(html), { waitUntil: 'load' })
     // Per-recipient documents (invoices, statements, the Verzehrliste) print with
     // page margins and a page count; other PDFs keep their own layout.
     const isDocument = html.includes(DOC_PAGE_MARKER)

@@ -3,8 +3,7 @@
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import chromium from '@sparticuz/chromium-min'
 import puppeteer from 'puppeteer-core'
-const PACK = `https://github.com/Sparticuz/chromium/releases/download/v${process.env.CHROMIUM_VERSION}/chromium-v${process.env.CHROMIUM_VERSION}-pack.x64.tar`
-const executablePath = await chromium.executablePath(PACK)
+const executablePath = await chromium.executablePath(process.env.CHROMIUM_PACK)
 const args = chromium.args.filter(a => !a.startsWith('--disable-web-security'))
 // Generous timeouts: on an ARM machine the x64 container runs emulated, several times slower
 // than Vercel. They are for this check only; pdf.ts keeps puppeteer's defaults.
