@@ -1,0 +1,36 @@
+name: Live PDF check
+
+# Asks the live demo for one real PDF: after each deploy, and once a day, because the server
+# downloads its PDF browser at run time and can lose it without a deploy. No secret, no install.
+# It starts on the push rather than on Vercel's own report, so a failure is mailed to whoever
+# merged, not to Vercel's bot.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: read
+
+concurrency:
+  group: live-pdf
+  cancel-in-progress: true
+
+jobs:
+  live-pdf:
+    name: The demo makes a PDF
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/check-live-pdf.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Only after a push is there a deploy to wait for.
+          DEPLOY_SHA: ${{ github.event_name == 'push' && github.sha || '' }}

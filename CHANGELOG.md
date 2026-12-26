@@ -9,6 +9,13 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### ci/live-pdf-check
+
+#### Added
+- **A check that the live demo really makes PDFs**, after each deploy and once a day. It asks for
+  one PDF with an Arabic, a Chinese, a Japanese and a Korean name, tries twice, and says in one
+  line what broke and what to do. Four weeks of failing PDFs went unnoticed without it.
+
 ### fix/pdf-esm-import
 
 #### Fixed
