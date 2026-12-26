@@ -9,6 +9,15 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### fix/pdf-esm-import
+
+#### Fixed
+- **PDFs work again on every deployment.** Since 28 November each one failed on the server: the
+  export answered "Serverfehler", and the preview crashed. puppeteer-core 25 is an ES module only,
+  and the API's TypeScript setting turned its `import()` into a `require()`, which Vercel's
+  runtime refuses. The API is now compiled so that `import()` stays one. A new test compiles the
+  API as a deployment does and fails if any such package is `require()`d again.
+
 ### fix/pdf-name-scripts
 
 #### Fixed
