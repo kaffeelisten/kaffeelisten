@@ -83,7 +83,7 @@ if (touches(/^supabase\//)) {
 }
 
 // ── PDFs through a real Chromium, when the PDF path or its engine changed ────
-if (touches(/api\/_lib\/(pdf|reportHtml)\.ts$/) || added.some(l => l.file === 'package-lock.json' && /puppeteer|chromium/.test(l.text))) {
+if (touches(/api\/_lib\/(pdf|pdfFonts|pdfFontFiles|reportHtml)\.ts$/) || added.some(l => l.file === 'package-lock.json' && /puppeteer|chromium|fontsource/.test(l.text))) {
   const chrome = process.env.CHROMIUM_PATH ?? [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',

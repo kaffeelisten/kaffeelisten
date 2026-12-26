@@ -831,7 +831,7 @@ export function buildReportHtml(
   <!-- Defense-in-depth: no scripts, no external fetches. Only inline styles and
        data: images are allowed. Combined with escaping + JS-disabled rendering,
        this neutralizes any markup that slips through in user-provided names. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:">
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -961,7 +961,7 @@ export function buildExportHtml(rows: EnrichedTransaction[], description: string
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">
   <style>@page { size: A4 landscape; margin: 14mm 12mm; } body { margin: 0; font-family: Arial, Helvetica, sans-serif; }</style>
 </head>
 <body>

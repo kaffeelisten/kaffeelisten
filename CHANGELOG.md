@@ -9,6 +9,18 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### fix/pdf-name-scripts
+
+#### Fixed
+- **Names in Arabic, Chinese, Japanese and Korean print in every PDF** (#98). The
+  Chromium that renders PDFs in production has no fonts for these scripts, so a statement opened
+  with "Hallo ," and the name was missing from the Verzehrliste, without an error. The API now
+  brings Noto Sans (OFL-1.1) for them, and a document carries only the pieces its own characters
+  need. Nothing is fetched while a document renders, and a document without such names is
+  untouched. Found on the way: the monthly report's and the export's own security header would
+  have blocked the font, so both now allow embedded fonts. Emails were never affected. Other
+  scripts (Thai or Devanagari, for example) and emoji still print blank.
+
 ### fix/security-advisories
 
 #### Security

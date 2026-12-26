@@ -5,10 +5,13 @@
 import type { Browser } from 'puppeteer-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { launchBrowser, pageToPdf } from '../api/_lib/pdf'
+import { withNameFonts } from '../api/_lib/pdfFonts'
 import {
   buildCompanyDocumentHtml,
   buildEmployeeListHtml,
+  buildExportHtml,
   buildMemberStatementHtml,
+  buildReportHtml,
   type EnrichedTransaction,
   type MemberSummary,
 } from '../api/_lib/reportHtml'
@@ -78,5 +81,31 @@ describe.skipIf(!enabled)('PDF rendering in a real Chromium', () => {
     const html = buildCompanyDocumentHtml('Ä & <Co> GmbH', '<b>Kontakt</b> & "Co"', people, 'August 2026')
     const pdf = await pageToPdf(browser, html)
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
+  }, 120_000)
+
+  // A document's own Content-Security-Policy can block the embedded font, and the name then
+  // prints as nothing without an error (issue #98). Local Chrome would hide that behind a system
+  // font, so this loads each font of ours and asks whether it was allowed.
+  it('loads the name fonts in every kind of PDF', async () => {
+    const people = roster(12, 3).map((m, i) => ({ ...m, member_name: ['محمد الأحمد', '张伟', 'さくら 田中', '김민준'][i % 4] }))
+    const entries = people.flatMap(m => m.entries.map(e => ({ ...e, member_name: m.member_name })))
+    const summary = { company_id: 'c', company_name: '张伟 GmbH', members: people, total_cents: 100, total_entries: entries.length }
+    const documents = {
+      statement: buildMemberStatementHtml(people[0].member_name, entries, 'August 2026'),
+      company: buildCompanyDocumentHtml('张伟 GmbH', 'محمد', people, 'August 2026'),
+      list: buildEmployeeListHtml('Co GmbH', people, 'August 2026', { invoiceNumber: 'K-000001' }),
+      report: buildReportHtml([summary], entries, 'August 2026', '2026-08'),
+      export: buildExportHtml(entries, 'Alle Einträge'),
+    }
+    for (const [kind, html] of Object.entries(documents)) {
+      const page = await browser.newPage()
+      try {
+        await page.setJavaScriptEnabled(false)
+        await page.setContent(withNameFonts(html), { waitUntil: 'load' })
+        const states = await page.evaluate(async () => { await Promise.allSettled([...document.fonts].map(f => f.load())); return [...document.fonts].map(f => f.status) })
+        expect(states.length, kind).toBeGreaterThan(0)
+        expect(new Set(states), kind).toEqual(new Set(['loaded']))
+      } finally { await page.close() }
+    }
   }, 120_000)
 })
