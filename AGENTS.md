@@ -198,6 +198,9 @@ means the gate failed late. Its cost is meant to be paid on this machine, on inv
    - look at the screenshots it writes.
 
    Local Chrome has other fonts and another version.
+
+   After the merge, `.github/workflows/live-pdf.yml` asks the live demo for one real PDF, and again
+   every day. By hand: `node scripts/check-live-pdf.mjs`.
 4. **An independent review**, for anything that touches security, SQL or migrations, money,
    personal data, or the privacy page.
    - The reviewer has not seen the work. They get the diff and this file, not your conclusions, and
